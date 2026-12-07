@@ -1,15 +1,87 @@
-package service;
+package ebms;
 
-import database.BillDB;
-import database.ConsumerDB;
-import exception.InvalidReadingException;
 import java.time.LocalDate;
-import model.Bill;
-import model.Consumer;
-import tariff.Tariff;
+
+// Parent class for all tariffs. Each connection type has its own rates.
+abstract class Tariff {
+
+    // Electricity duty charged by Maharashtra on (energy charge + fixed charge)
+    public static final double DUTY_RATE = 0.16;
+
+    // Energy charge for the given units (each child class has its own rates)
+    public abstract double calculateAmount(int units);
+
+    // Fixed monthly charge
+    public abstract double fixedCharge();
+
+    // Returns the right tariff object for a connection type
+    public static Tariff getTariff(String connectionType) {
+        if (connectionType.equalsIgnoreCase("COMMERCIAL")) {
+            return new CommercialTariff();
+        }
+        return new DomesticTariff();
+    }
+}
+
+// Tariff for homes. Telescopic slabs: each slab's units are charged at that slab's rate.
+// Rates based on MSEDCL residential tariff FY 2025-26 (simplified).
+class DomesticTariff extends Tariff {
+
+    @Override
+    public double calculateAmount(int units) {
+        double charge = 0;
+
+        if (units > 500) {
+            charge += (units - 500) * 19.15;
+            units = 500;
+        }
+        if (units > 300) {
+            charge += (units - 300) * 16.85;
+            units = 300;
+        }
+        if (units > 100) {
+            charge += (units - 100) * 12.57;
+            units = 100;
+        }
+        charge += units * 5.74;
+
+        return charge;
+    }
+
+    @Override
+    public double fixedCharge() {
+        return 128;
+    }
+}
+
+// Tariff for shops and offices. Higher rates and fixed charge than domestic.
+// Sample rates (simplified), not the exact MSEDCL commercial schedule.
+class CommercialTariff extends Tariff {
+
+    @Override
+    public double calculateAmount(int units) {
+        if (units <= 200) {
+            return units * 10.37;
+        }
+        return 200 * 10.37 + (units - 200) * 14.22;
+    }
+
+    @Override
+    public double fixedCharge() {
+        return 317;
+    }
+}
+
+// Thrown when the current meter reading is less than the previous reading
+class InvalidReadingException extends Exception {
+
+    public InvalidReadingException(String message) {
+        super(message);
+    }
+}
 
 // The billing logic: checks the reading, calculates the amount, saves the bill
-public class BillService {
+class BillService {
 
     public static final int DUE_DAYS = 15;   // bill must be paid within 15 days
 

@@ -1,6 +1,4 @@
-package main;
-
-import ui.LoginFrame;
+package ebms;
 
 // Starting point of the application
 public class Main {
